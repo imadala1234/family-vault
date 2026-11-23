@@ -457,7 +457,10 @@ header{margin-bottom:8px;padding-bottom:8px}
 .setinfo{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 4px;border-bottom:1px solid var(--hair);font-size:14px}
 .setinfo b{font-weight:700;text-align:right;word-break:break-word}
 .setrow.danger span{color:#ff6b6b}
-@media (orientation:portrait){html[data-pg="set"],html[data-pg="set"] body{overflow-y:auto}}
+@media (orientation:portrait){html[data-pg="set"]{overflow-y:auto}}
+html[data-pg="set"] body{overflow:visible}
+html[data-pg="set"] .top{position:sticky;top:0;z-index:25;background:#0a1330;padding-bottom:2px}
+html[data-pg="set"][data-theme="light"] .top{background:#eef2fa}
 html[data-cur="plain"] #tot small{display:none}
 html.lk #splash{display:none}
 /* v14g: push the top bar down one row, clear of the status bar */
