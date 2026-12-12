@@ -663,6 +663,7 @@ html[data-theme="light"] .ctile .cbot .cval.up{color:#1f8a4c}
     <div class="setinfo"><span>Crypto last synced</span><b id="syncLast">—</b></div>
     <div class="setinfo"><span>Status</span><b id="syncSt">—</b></div>
     <button class="setrow" onclick="syncNow()"><span>Sync now</span><i>&#8250;</i></button>
+    <p class="setnote">Coins are kept in this app's private Drive area for your account only. They don't show in your Drive file list.</p>
   </div>
   <p class="pgh">Currency format</p>
   <div class="seg pref" data-key="fv_cur_sym" data-def="A$"><button data-v="A$" onclick="setPref(this)">A$</button><button data-v="" onclick="setPref(this)">Plain</button></div>
@@ -1012,22 +1013,17 @@ function cryDraw(h,prices,at,msg){
 }
 /* crypto holdings live in a Google Sheet in Drive, like Investments.
    Tab Holdings: A Coin ID | B Name | C Symbol | D Quantity | E Invested (A$) | F Image | G Colour | H Updated */
-const cryTab=()=>(window.APP_CONFIG&&APP_CONFIG.CRY_TAB)||'Holdings',CRY_HDR=['Coin ID','Name','Symbol','Quantity','Invested (A$)','Image','Colour','Updated'];
 let crySyncMsg=localStorage.getItem('cry_err')?'Not synced: '+localStorage.getItem('cry_err'):'';
 let cryDirty=localStorage.getItem('cry_dirty')==='1';
+/* Crypto lives in one JSON file in this app's private Drive area (appDataFolder), owner only.
+   It doesn't show in the Drive file list and only Family Vault can open it.
+   The old "Family Vault - Crypto" sheet (CRY_SHEET_ID) is only read once, to bring its coins across; it is never written. */
+const CRY_FILE='family-vault-crypto.json';
 function crySid(){const c=C.CRY_SHEET_ID;return (c&&!/^PASTE/i.test(c))?c:(L.getItem('cry_sid')||'')}
 function cryCanSync(){return role==='owner'&&!!(token||email)}
-async function cryCreate(){
-  const r=await call('https://sheets.googleapis.com/v4/spreadsheets','',{method:'POST',body:JSON.stringify({properties:{title:'Family Vault - Crypto'},sheets:[{properties:{title:cryTab()}}]})});
-  const sid=r.spreadsheetId;L.setItem('cry_sid',sid);
-  await call('https://sheets.googleapis.com/v4/spreadsheets/'+sid,'/values/'+enc(cryTab()+'!A1:H1')+'?valueInputOption=USER_ENTERED',{method:'PUT',body:JSON.stringify({values:[CRY_HDR]})});
-  crySyncMsg='Created a Crypto sheet in your Drive. Paste its ID into config.js (CRY_SHEET_ID) to share it across devices.';
-  return sid;
-}
 /* Each coin carries u = when it was last changed (ms). Sync merges by coin so an old phone or a
-   dropped connection can't replace newer coins, and the sheet is written in one call (never cleared first). */
+   dropped connection can't replace newer coins, and an empty list never replaces coins. */
 const nowS=()=>Math.floor(Date.now()/1000)*1000;
-const msStamp=ms=>{const d=new Date(ms),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())};
 function stampMs(v){
   if(typeof v==='number'&&v>0){const d=new Date(Date.UTC(1899,11,30)+Math.round(v*864e5));return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds()).getTime()}
   const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]).getTime():0;
@@ -1035,24 +1031,38 @@ function stampMs(v){
 function cryDels(){try{return JSON.parse(L.getItem('fv_cry_del')||'{}')||{}}catch(e){return {}}}
 function cryDelsSave(d){try{L.setItem('fv_cry_del',JSON.stringify(d))}catch(e){}}
 function cryErrText(e){const m=(e&&e.message)||'';
-  if(/permission|does not have|forbidden/i.test(m))return 'No permission to open the Crypto sheet. Share it with '+(email||'your Google account')+' as an editor.';
-  if(/not found|Requested entity/i.test(m))return 'Crypto sheet not found. Check CRY_SHEET_ID in config.js.';
-  if(/expired|sign-in|silent|timeout|Failed to fetch|network/i.test(m))return 'Not connected. Changes are kept on this phone and sync when you reconnect.';
+  if(/sign in|sign-in|expired|silent|timeout|Failed to fetch|network|offline/i.test(m))return 'Not connected. Changes are kept on this phone and sync when you reconnect.';
+  if(/Drive request failed/i.test(m))return 'Google Drive didn\'t answer ('+m.replace(/\D/g,'')+'). Changes are kept on this phone; try Sync now later.';
   return m||'Sync failed';}
 function crySetErr(e){const t=e?cryErrText(e):'';if(t){L.setItem('cry_err',t);crySyncMsg='Not synced: '+t}else{L.removeItem('cry_err')}}
+const cryClean=c=>({id:String(c.id),name:String(c.name||c.id),sym:String(c.sym||''),qty:Number(c.qty)||0,invested:c.invested===''||c.invested==null?null:Number(c.invested),img:String(c.img||''),color:String(c.color||''),u:Number(c.u)||0});
+/* old sheet, read only, for the one-time move */
 async function cryReadSheet(sid){
   const r=await call('https://sheets.googleapis.com/v4/spreadsheets/'+sid,'/values/'+enc(cryTab()+'!A2:H')+'?valueRenderOption=UNFORMATTED_VALUE');
-  const raw=r.values||[];
-  const rows=raw.filter(x=>x[0]).map(x=>({id:String(x[0]),name:String(x[1]||x[0]),sym:String(x[2]||''),qty:Number(x[3])||0,invested:x[4]===''||x[4]==null?null:Number(x[4]),img:String(x[5]||''),color:String(x[6]||''),u:stampMs(x[7])}));
-  rows.rawCount=raw.length;return rows;
+  return (r.values||[]).filter(x=>x[0]).map(x=>cryClean({id:x[0],name:x[1],sym:x[2],qty:x[3],invested:x[4],img:x[5],color:x[6],u:stampMs(x[7])}));
 }
-function cryMerge(local,remote,dels){
-  const last=+(L.getItem('cry_synced_at')||0),out=new Map(),inRemote=new Set(remote.map(c=>c.id));
+const cryTab=()=>(window.APP_CONFIG&&APP_CONFIG.CRY_TAB)||'Holdings';
+/* read every crypto file in the private area (normally one) and combine them by coin, newest change wins */
+async function cryReadFile(){
+  const q=encodeURIComponent("name='"+CRY_FILE+"' and trashed=false");
+  const r=await driveCall('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&orderBy=createdTime&fields=files(id)&q='+q);
+  const ids=(r.files||[]).map(f=>f.id);
+  if(!ids.length)return {fid:null,coins:[]};
+  const by=new Map();
+  for(const id of ids){
+    const d=await driveCall('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media');
+    (Array.isArray(d&&d.coins)?d.coins:[]).filter(c=>c&&c.id).map(cryClean).forEach(c=>{const o=by.get(c.id);if(!o||c.u>o.u)by.set(c.id,c)});
+  }
+  return {fid:ids[0],extra:ids.slice(1),coins:[...by.values()]};
+}
+function cryMerge(local,remote,dels,last){
+  const out=new Map(),inRemote=new Set(remote.map(c=>c.id));
   remote.forEach(c=>{const d=dels[c.id];if(d&&d>=(c.u||0))return;out.set(c.id,c)});
   local.forEach(c=>{
     if(!inRemote.has(c.id)){
-      /* not in the sheet: keep it if it is new or changed here since the last sync, if it predates
-         change times, or if the sheet is empty; otherwise another device removed it */
+      /* not in the file: keep it if it is new or changed here since this phone last synced, if it
+         predates change times, if this phone never synced with the file, or if the file is empty;
+         otherwise another device removed it */
       if(!remote.length||!c.u||!last||c.u>last)out.set(c.id,c);
       return;
     }
@@ -1066,29 +1076,39 @@ async function cryPersist(h,silent){
   cryDirty=true;localStorage.setItem('cry_dirty','1');
   if(!cryCanSync())return;
   if(silent)await silentRefresh();else await tok();
-  let sid=crySid();const created=!sid;if(!sid)sid=await cryCreate();
-  const base='https://sheets.googleapis.com/v4/spreadsheets/'+sid;
-  const remote=created?Object.assign([],{rawCount:0}):await cryReadSheet(sid);
-  const merged=cryMerge(cryLoad(),remote,cryDels());
+  const f=await cryReadFile();
+  let remote=f.coins,moved=false;
+  if(!f.fid){
+    /* first time: bring across the coins in the old sheet, if this account can still read it */
+    const sid=crySid();
+    if(sid&&!L.getItem('cry_moved')){try{remote=await cryReadSheet(sid);moved=true}catch(e){remote=[]}}
+  }
+  const merged=cryMerge(cryLoad(),remote,cryDels(),+(L.getItem('cry_fsync')||0));
   merged.forEach(c=>{if(!c.u)c.u=nowS();if(!c.color)c.color=cryColor(c)});
-  const n=Math.max(merged.length,remote.rawCount||0);
-  const blank=['','','','','','','',''];
-  if(n)await call(base,'/values/'+enc(cryTab()+'!A2:H'+(n+1))+'?valueInputOption=USER_ENTERED',{method:'PUT',body:JSON.stringify({values:merged.map(c=>[c.id,c.name,c.sym,c.qty,c.invested==null?'':c.invested,c.img||'',c.color||'',msStamp(c.u)]).concat(Array.from({length:n-merged.length},()=>blank))})});
+  const body=JSON.stringify({app:'family-vault-crypto',version:1,updated:Date.now(),coins:merged});
+  const fid=await bkWrite(CRY_FILE,body,f.fid);
+  L.setItem('cry_fid',fid);
+  for(const x of (f.extra||[])){try{await fetch('https://www.googleapis.com/drive/v3/files/'+x,{method:'DELETE',headers:{Authorization:'Bearer '+token}})}catch(e){}}
   crySave(merged);cryDelsSave({});
-  L.setItem('cry_synced','1');L.setItem('cry_synced_at',String(Date.now()));L.setItem('cry_last_n',String(merged.length));
-  if(!created)crySyncMsg='';crySetErr(null);cryDirty=false;localStorage.removeItem('cry_dirty');
+  if(!f.fid){L.setItem('cry_moved','1');if(moved&&remote.length)crySyncMsg='Moved '+remote.length+' coin'+(remote.length===1?'':'s')+' from the old Crypto sheet to your private Drive area'}
+  else crySyncMsg='';
+  L.setItem('cry_synced','1');L.setItem('cry_synced_at',String(Date.now()));L.setItem('cry_fsync',String(Date.now()));L.setItem('cry_last_n',String(merged.length));
+  crySetErr(null);cryDirty=false;localStorage.removeItem('cry_dirty');
   return merged;
 }
 async function cryPull(silentOnly){
-  if(!cryCanSync()||!crySid())return null;
+  if(!cryCanSync())return null;
   if(silentOnly&&!fresh()){try{await silentRefresh()}catch(e){return null}}
   else await tok();
-  const rows=await cryReadSheet(crySid());
   const local=cryLoad();
-  /* never let an empty sheet wipe the coins on this phone: write them back instead */
-  if(!rows.length&&local.length){const had=!!L.getItem('cry_synced');const m=await cryPersist(local,true);if(had)crySyncMsg='The Crypto sheet was empty, so the coins on this phone were written back to it';return m}
+  /* no file yet, or this phone never synced with it: combine instead of replacing */
+  if(!L.getItem('cry_fsync'))return await cryPersist(local,true);
+  const f=await cryReadFile();
+  /* never let an empty or missing file wipe the coins on this phone: write them back instead */
+  if(!f.coins.length&&local.length){const m=await cryPersist(local,true);crySyncMsg='The saved crypto list was empty, so the coins on this phone were written back';return m}
+  const rows=f.coins;
   rows.forEach(c=>{if(!c.color)c.color=cryColor(c)});
-  crySave(rows);L.setItem('cry_synced','1');L.setItem('cry_synced_at',String(Date.now()));L.setItem('cry_last_n',String(rows.length));crySyncMsg='';crySetErr(null);
+  crySave(rows);L.setItem('cry_fid',f.fid||'');L.setItem('cry_synced','1');L.setItem('cry_synced_at',String(Date.now()));L.setItem('cry_fsync',String(Date.now()));L.setItem('cry_last_n',String(rows.length));crySyncMsg='';crySetErr(null);
   return rows;
 }
 async function renderCrypto(){
@@ -1592,7 +1612,7 @@ async function restoreFromDrive(){
 function clearDevice(){
   const pend=cryDirty?' Crypto changes not yet synced will be lost.':'';
   if(!confirm('Sign out and clear this device? Savings, investments and crypto data kept on this phone will be removed. Google Drive is not changed.'+pend))return;
-  ['fv_crypto','fv_cprice','cry_sid','cry_synced','cry_synced_at','cry_dirty','cry_err','cry_last_n','fv_cry_del','fv_cred'].forEach(k=>L.removeItem(k));
+  ['fv_crypto','fv_cprice','cry_sid','cry_fid','cry_fsync','cry_moved','cry_synced','cry_synced_at','cry_dirty','cry_err','cry_last_n','fv_cry_del','fv_cred'].forEach(k=>L.removeItem(k));
   cryDirty=false;crySyncMsg='';signOut();syncSettings();
 }
 new MutationObserver(()=>{if(document.documentElement.dataset.pg==='set')syncSettings()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-pg']});
