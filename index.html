@@ -678,7 +678,7 @@ html[data-theme="light"] .ctile .cbot .cval.up{color:#1f8a4c}
     <div class="setinfo"><span>Last backed up</span><b id="bkLast">—</b></div>
     <button class="setrow" onclick="backupNow(false)"><span>Back up now</span><i>&#8250;</i></button>
     <button class="setrow" onclick="restoreFromDrive()"><span>Restore from Drive backup</span><i>&#8250;</i></button>
-    <p class="setnote">Backs up about 15 seconds after savings, investments or crypto change. Stored in this app's private Drive area, not in your Drive file list. If Drive asks for access, sign in once more.</p>
+    <p class="setnote">Backs up about 15 seconds after savings, investments or crypto change, and keeps a dated copy for each of the last 30 days. A backup is skipped if a list that had items is empty on this phone. Stored in this app's private Drive area, not in your Drive file list. If Drive asks for access, sign in once more.</p>
   </div>
   <div class="ownerOnly">
     <p class="pgh">Access</p>
@@ -1013,7 +1013,7 @@ function cryDraw(h,prices,at,msg){
 /* crypto holdings live in a Google Sheet in Drive, like Investments.
    Tab Holdings: A Coin ID | B Name | C Symbol | D Quantity | E Invested (A$) | F Image | G Colour | H Updated */
 const cryTab=()=>(window.APP_CONFIG&&APP_CONFIG.CRY_TAB)||'Holdings',CRY_HDR=['Coin ID','Name','Symbol','Quantity','Invested (A$)','Image','Colour','Updated'];
-let crySyncMsg='';
+let crySyncMsg=localStorage.getItem('cry_err')?'Not synced: '+localStorage.getItem('cry_err'):'';
 let cryDirty=localStorage.getItem('cry_dirty')==='1';
 function crySid(){const c=C.CRY_SHEET_ID;return (c&&!/^PASTE/i.test(c))?c:(L.getItem('cry_sid')||'')}
 function cryCanSync(){return role==='owner'&&!!(token||email)}
@@ -1024,33 +1024,77 @@ async function cryCreate(){
   crySyncMsg='Created a Crypto sheet in your Drive. Paste its ID into config.js (CRY_SHEET_ID) to share it across devices.';
   return sid;
 }
+/* Each coin carries u = when it was last changed (ms). Sync merges by coin so an old phone or a
+   dropped connection can't replace newer coins, and the sheet is written in one call (never cleared first). */
+const nowS=()=>Math.floor(Date.now()/1000)*1000;
+const msStamp=ms=>{const d=new Date(ms),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())};
+function stampMs(v){
+  if(typeof v==='number'&&v>0){const d=new Date(Date.UTC(1899,11,30)+Math.round(v*864e5));return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds()).getTime()}
+  const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]).getTime():0;
+}
+function cryDels(){try{return JSON.parse(L.getItem('fv_cry_del')||'{}')||{}}catch(e){return {}}}
+function cryDelsSave(d){try{L.setItem('fv_cry_del',JSON.stringify(d))}catch(e){}}
+function cryErrText(e){const m=(e&&e.message)||'';
+  if(/permission|does not have|forbidden/i.test(m))return 'No permission to open the Crypto sheet. Share it with '+(email||'your Google account')+' as an editor.';
+  if(/not found|Requested entity/i.test(m))return 'Crypto sheet not found. Check CRY_SHEET_ID in config.js.';
+  if(/expired|sign-in|silent|timeout|Failed to fetch|network/i.test(m))return 'Not connected. Changes are kept on this phone and sync when you reconnect.';
+  return m||'Sync failed';}
+function crySetErr(e){const t=e?cryErrText(e):'';if(t){L.setItem('cry_err',t);crySyncMsg='Not synced: '+t}else{L.removeItem('cry_err')}}
+async function cryReadSheet(sid){
+  const r=await call('https://sheets.googleapis.com/v4/spreadsheets/'+sid,'/values/'+enc(cryTab()+'!A2:H')+'?valueRenderOption=UNFORMATTED_VALUE');
+  const raw=r.values||[];
+  const rows=raw.filter(x=>x[0]).map(x=>({id:String(x[0]),name:String(x[1]||x[0]),sym:String(x[2]||''),qty:Number(x[3])||0,invested:x[4]===''||x[4]==null?null:Number(x[4]),img:String(x[5]||''),color:String(x[6]||''),u:stampMs(x[7])}));
+  rows.rawCount=raw.length;return rows;
+}
+function cryMerge(local,remote,dels){
+  const last=+(L.getItem('cry_synced_at')||0),out=new Map(),inRemote=new Set(remote.map(c=>c.id));
+  remote.forEach(c=>{const d=dels[c.id];if(d&&d>=(c.u||0))return;out.set(c.id,c)});
+  local.forEach(c=>{
+    if(!inRemote.has(c.id)){
+      /* not in the sheet: keep it if it is new or changed here since the last sync, if it predates
+         change times, or if the sheet is empty; otherwise another device removed it */
+      if(!remote.length||!c.u||!last||c.u>last)out.set(c.id,c);
+      return;
+    }
+    const r=out.get(c.id);if(!r)return;
+    if((c.u||0)>(r.u||0))out.set(c.id,c);
+  });
+  return [...out.values()];
+}
 async function cryPersist(h,silent){
   crySave(h);
   cryDirty=true;localStorage.setItem('cry_dirty','1');
   if(!cryCanSync())return;
   if(silent)await silentRefresh();else await tok();
-  let sid=crySid();if(!sid)sid=await cryCreate();
+  let sid=crySid();const created=!sid;if(!sid)sid=await cryCreate();
   const base='https://sheets.googleapis.com/v4/spreadsheets/'+sid;
-  await call(base,'/values/'+enc(cryTab()+'!A2:H')+':clear',{method:'POST',body:'{}'});
-  if(h.length)await call(base,'/values/'+enc(cryTab()+'!A2')+'?valueInputOption=USER_ENTERED',{method:'PUT',body:JSON.stringify({values:h.map(c=>[c.id,c.name,c.sym,c.qty,c.invested==null?'':c.invested,c.img||'',c.color||'',nowStamp()])})});
-  L.setItem('cry_synced','1');L.setItem('cry_synced_at',String(Date.now()));crySyncMsg='';cryDirty=false;localStorage.removeItem('cry_dirty');
+  const remote=created?Object.assign([],{rawCount:0}):await cryReadSheet(sid);
+  const merged=cryMerge(cryLoad(),remote,cryDels());
+  merged.forEach(c=>{if(!c.u)c.u=nowS();if(!c.color)c.color=cryColor(c)});
+  const n=Math.max(merged.length,remote.rawCount||0);
+  const blank=['','','','','','','',''];
+  if(n)await call(base,'/values/'+enc(cryTab()+'!A2:H'+(n+1))+'?valueInputOption=USER_ENTERED',{method:'PUT',body:JSON.stringify({values:merged.map(c=>[c.id,c.name,c.sym,c.qty,c.invested==null?'':c.invested,c.img||'',c.color||'',msStamp(c.u)]).concat(Array.from({length:n-merged.length},()=>blank))})});
+  crySave(merged);cryDelsSave({});
+  L.setItem('cry_synced','1');L.setItem('cry_synced_at',String(Date.now()));L.setItem('cry_last_n',String(merged.length));
+  if(!created)crySyncMsg='';crySetErr(null);cryDirty=false;localStorage.removeItem('cry_dirty');
+  return merged;
 }
 async function cryPull(silentOnly){
   if(!cryCanSync()||!crySid())return null;
   if(silentOnly&&!fresh()){try{await silentRefresh()}catch(e){return null}}
   else await tok();
-  const r=await call('https://sheets.googleapis.com/v4/spreadsheets/'+crySid(),'/values/'+enc(cryTab()+'!A2:H')+'?valueRenderOption=UNFORMATTED_VALUE');
-  const rows=(r.values||[]).filter(x=>x[0]).map(x=>({id:String(x[0]),name:String(x[1]||x[0]),sym:String(x[2]||''),qty:Number(x[3])||0,invested:x[4]===''||x[4]==null?null:Number(x[4]),img:String(x[5]||''),color:String(x[6]||'')}));
+  const rows=await cryReadSheet(crySid());
   const local=cryLoad();
-  if(!rows.length&&local.length&&!L.getItem('cry_synced')){await cryPersist(local,true);return local}
+  /* never let an empty sheet wipe the coins on this phone: write them back instead */
+  if(!rows.length&&local.length){const had=!!L.getItem('cry_synced');const m=await cryPersist(local,true);if(had)crySyncMsg='The Crypto sheet was empty, so the coins on this phone were written back to it';return m}
   rows.forEach(c=>{if(!c.color)c.color=cryColor(c)});
-  crySave(rows);L.setItem('cry_synced','1');L.setItem('cry_synced_at',String(Date.now()));crySyncMsg='';
+  crySave(rows);L.setItem('cry_synced','1');L.setItem('cry_synced_at',String(Date.now()));L.setItem('cry_last_n',String(rows.length));crySyncMsg='';crySetErr(null);
   return rows;
 }
 async function renderCrypto(){
   let h=cryLoad();const c=cryCache();
   cryDraw(h,c.p,c.at,'');
-  try{if(cryDirty&&cryCanSync()){await cryPersist(h,true)}else{const rows=await cryPull(true);if(rows)h=rows}}catch(e){}
+  try{if(cryDirty&&cryCanSync()){h=(await cryPersist(h,true))||cryLoad()}else{const rows=await cryPull(true);if(rows)h=rows}}catch(e){crySetErr(e)}
   cryDraw(h,c.p,c.at,'');
   if(!h.length)return;
   const ids=h.map(x=>x.id);
@@ -1075,15 +1119,18 @@ function cryOpenEdit(id){
   $('cInv').value=c.invested==null?'':c.invested;cryMsg('');
   $('cDel').classList.remove('hide');$('cSave').textContent='Save changes';$('cHead').textContent='Edit '+c.sym;navSync();
 }
-function cryShowUndo(prev,name){
-  showToast('Removed '+name,async()=>{try{await cryPersist(prev)}catch(e){}renderCrypto()});
+function cryShowUndo(coin){
+  showToast('Removed '+(coin.name||coin.sym||'coin'),async()=>{
+    const h=cryLoad().filter(c=>c.id!==coin.id);h.push({...coin,u:nowS()});
+    const d=cryDels();delete d[coin.id];cryDelsSave(d);
+    try{await cryPersist(h)}catch(e){crySetErr(e)}renderCrypto()});
 }
 async function cryDelete(){
   if(!cryEditId)return;
-  const id=cryEditId,prev=cryLoad(),coin=prev.find(c=>c.id===id);
+  const id=cryEditId,coin=cryLoad().find(c=>c.id===id);
   tab(1);if(!coin)return;
   await cryRemove(id);
-  cryShowUndo(prev,coin.name||coin.sym||'coin');
+  cryShowUndo(coin);
 }
 let cryPressT=null,cryPressXY=null;
 function cryPressEnd(){clearTimeout(cryPressT);cryPressT=null}
@@ -1106,8 +1153,8 @@ async function cryAdd(){
     if(!(inv>=0)){cryMsg('Enter the amount you invested (A$)');return}
     const h=cryLoad(),ex=h.find(c=>c.id===cryEditId);
     if(!ex){cryMsg('That coin is no longer in your list');return}
-    ex.qty=qty;ex.invested=inv;
-    try{await cryPersist(h)}catch(e){}
+    ex.qty=qty;ex.invested=inv;ex.u=nowS();
+    try{await cryPersist(h)}catch(e){crySetErr(e)}
     tab(1);renderCrypto();return;
   }
   const q=($('cSym').value||'').trim(),qty=parseFloat($('cQty').value);
@@ -1122,14 +1169,26 @@ async function cryAdd(){
     const pick=coins.find(c=>c.symbol.toLowerCase()===ql)||coins.find(c=>c.id===ql||c.name.toLowerCase()===ql)||coins[0];
     if(!pick){cryMsg('No coin found for "'+q+'"');return}
     const h=cryLoad(),ex=h.find(c=>c.id===pick.id);
-    const inv=parseFloat($('cInv').value)||0;const hold={id:pick.id,name:pick.name,sym:pick.symbol.toUpperCase(),qty,invested:inv,img:pick.large||pick.thumb||''};hold.color=cryColor(hold);
-    if(ex){Object.assign(ex,hold)}else h.push(hold);
-    try{await cryPersist(h)}catch(e){}
+    const inv=parseFloat($('cInv').value)||0;
+    if(ex){
+      const ok=confirm('You already hold '+qtyFmt(ex.qty)+' '+ex.sym+' (invested '+fmtTile(ex.invested||0)+').\n\nAdd '+qtyFmt(qty)+' '+ex.sym+' and '+fmtTile(inv)+' to it?\n\nCancel leaves your '+ex.sym+' as it is.');
+      if(!ok){cryMsg('Nothing changed. Long-press '+ex.sym+' on the Crypto page to edit it.');return}
+      const before={qty:ex.qty,invested:ex.invested};
+      ex.qty=+(ex.qty+qty).toPrecision(15);ex.invested=Math.round(((ex.invested||0)+inv)*100)/100;ex.u=nowS();
+      try{await cryPersist(h)}catch(e){crySetErr(e)}
+      $('cSym').value='';$('cQty').value='';$('cInv').value='';cryMsg('');
+      tab(1);renderCrypto();
+      showToast('Added to '+ex.sym,async()=>{const h2=cryLoad(),c2=h2.find(c=>c.id===ex.id);if(!c2)return;c2.qty=before.qty;c2.invested=before.invested;c2.u=nowS();try{await cryPersist(h2)}catch(e){crySetErr(e)}renderCrypto()});
+      return;
+    }
+    const hold={id:pick.id,name:pick.name,sym:pick.symbol.toUpperCase(),qty,invested:inv,img:pick.large||pick.thumb||'',u:nowS()};hold.color=cryColor(hold);
+    h.push(hold);
+    try{await cryPersist(h)}catch(e){crySetErr(e)}
     $('cSym').value='';$('cQty').value='';$('cInv').value='';cryMsg('');
     tab(1);renderCrypto();
   }catch(e){cryMsg('Could not look up that coin, check your connection')}
 }
-async function cryRemove(id){const h=cryLoad().filter(c=>c.id!==id);try{await cryPersist(h)}catch(e){}renderCrypto()}
+async function cryRemove(id){const d=cryDels();d[id]=nowS();cryDelsSave(d);const h=cryLoad().filter(c=>c.id!==id);try{await cryPersist(h)}catch(e){crySetErr(e)}renderCrypto()}
 function setApp(a){if(a==='cry'&&role!=='owner')a='sav';
   app=a;if(a==='cry')renderCrypto();if(a==='sav'||a==='inv')lastApp=a;
   document.documentElement.dataset.pg=(a==='set'||a==='cry')?a:'data';document.documentElement.dataset.app=a;
@@ -1410,15 +1469,15 @@ function syncSettings(){
   document.documentElement.dataset.cur=curSym()?'sym':'plain';
   const at=+(L.getItem('cry_synced_at')||0);
   const el=$('syncLast');if(el)el.textContent=at?new Date(at).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'Never';
-  const st=$('syncSt');if(st)st.textContent=!cryCanSync()?'Owner sign-in needed':cryDirty?'Changes waiting to sync':'Up to date';
-  const bl=$('bkLast');if(bl){const t=+(L.getItem('bk_at')||0),er=L.getItem('bk_err');bl.textContent=er?'Failed: '+er:t?new Date(t).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'Never'}
+  const st=$('syncSt'),ce=L.getItem('cry_err');if(st){st.textContent=!cryCanSync()?'Owner sign-in needed':ce?'Failed: '+ce:cryDirty?'Changes waiting to sync':'Up to date';st.classList.toggle('err',!!ce)}
+  const bl=$('bkLast');if(bl){const t=+(L.getItem('bk_at')||0),er=L.getItem('bk_err');bl.textContent=er?(/^Skipped/.test(er)?er:'Failed: '+er):t?new Date(t).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'Never'}
   const ow=$('accOwner');if(ow)ow.textContent=C.OWNER||'';
   const vw=$('accViewers');if(vw)vw.textContent=(C.VIEWERS||[]).join(', ')||'None';
 }
 async function syncNow(){
   if(!cryCanSync()){showToast('Sign in as the owner to sync');return}
   try{if(cryDirty){await cryPersist(cryLoad())}else{await cryPull(false)}showToast('Synced')}
-  catch(e){showToast('Sync failed: '+(e.message||'try again'))}
+  catch(e){crySetErr(e);showToast('Sync failed: '+cryErrText(e))}
   renderCrypto();syncSettings();
 }
 function exportBackup(){
@@ -1439,7 +1498,8 @@ async function applyBackup(d){
   if(Array.isArray(d.savings)){entries=d.savings;L.setItem('st_cache',JSON.stringify(entries))}
   if(d.investments&&Array.isArray(d.investments.e)){ients=d.investments.e;iproj=d.investments.p||[];L.setItem('iv_cache',JSON.stringify({e:ients,p:iproj}))}
   render();renderCrypto();
-  if(cryCanSync()){try{await cryPersist(cryLoad(),true)}catch(e){}}
+  if(Array.isArray(d.crypto)){const t=nowS();const h=cryLoad();h.forEach(c=>c.u=t);crySave(h)}
+  if(cryCanSync()){try{await cryPersist(cryLoad(),true)}catch(e){crySetErr(e)}}
   showToast('Backup restored');
 }
 /* ---------- automatic backup to the app's private Drive folder (owner only) ---------- */
@@ -1455,31 +1515,53 @@ async function driveCall(url,opt={}){
   if(!r.ok)throw new Error('Drive request failed ('+r.status+')');
   return r.json();
 }
-async function findBackupId(){
-  const q=encodeURIComponent("name='"+BK_NAME+"' and trashed=false");
+async function findBackupId(name){
+  const q=encodeURIComponent("name='"+(name||BK_NAME)+"' and trashed=false");
   const r=await driveCall('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id)&q='+q);
-  const id=r.files&&r.files[0]&&r.files[0].id;if(id)L.setItem('bk_fid',id);return id||null;
+  const id=r.files&&r.files[0]&&r.files[0].id;if(id&&!name)L.setItem('bk_fid',id);return id||null;
+}
+/* write one backup file in the app's private Drive area: update it if it exists, otherwise create it */
+async function bkWrite(name,body,fid){
+  if(fid){try{await driveCall('https://www.googleapis.com/upload/drive/v3/files/'+fid+'?uploadType=media&fields=id',{method:'PATCH',headers:{'Content-Type':'application/json'},body});return fid}catch(e){if(!/\(404\)/.test(e.message))throw e}}
+  const bd='fvbk'+Date.now();
+  const meta=JSON.stringify({name,parents:['appDataFolder'],mimeType:'application/json'});
+  const mp='--'+bd+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+meta+'\r\n--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+bd+'--';
+  const r=await driveCall('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body:mp});
+  return r.id;
+}
+const BK_KEEP=30;
+const bkDayName=()=>'family-vault-backup-'+today()+'.json';
+/* refuse a backup that would replace a list that had items with an empty one (cleared phone, data not loaded yet) */
+function bkEmptyCheck(d){
+  let prev={};try{prev=JSON.parse(L.getItem('bk_counts')||'{}')||{}}catch(e){}
+  const now={c:d.crypto.length,s:d.savings.length,i:d.investments.e.length},gone=[];
+  if(prev.c>0&&!now.c)gone.push('crypto');if(prev.s>0&&!now.s)gone.push('savings');if(prev.i>0&&!now.i&&invAllowed()&&IAPI)gone.push('investments');
+  return {now,gone};
 }
 async function backupNow(quiet){
   if(role!=='owner'){if(!quiet)showToast('Only the owner can back up');return}
   try{
     if(!fresh()){try{await silentRefresh()}catch(e){}}
     if(!token)throw new Error('Sign in to back up');
-    const body=JSON.stringify(bkPayload());
-    let fid=L.getItem('bk_fid')||await findBackupId();
-    if(fid){await driveCall('https://www.googleapis.com/upload/drive/v3/files/'+fid+'?uploadType=media&fields=id',{method:'PATCH',headers:{'Content-Type':'application/json'},body})}
-    else{
-      const bd='fvbk'+Date.now();
-      const meta=JSON.stringify({name:BK_NAME,parents:['appDataFolder'],mimeType:'application/json'});
-      const mp='--'+bd+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+meta+'\r\n--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+bd+'--';
-      const r=await driveCall('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body:mp});
-      L.setItem('bk_fid',r.id);
-    }
+    if(!L.getItem('bk_counts')){try{const id0=L.getItem('bk_fid')||await findBackupId();if(id0){const o=await driveCall('https://www.googleapis.com/drive/v3/files/'+id0+'?alt=media');L.setItem('bk_counts',JSON.stringify({c:(o.crypto||[]).length,s:(o.savings||[]).length,i:((o.investments||{}).e||[]).length}))}}catch(e){}}
+    const data=bkPayload(),chk=bkEmptyCheck(data);
+    if(chk.gone.length)throw new Error('Skipped: the '+chk.gone.join(' and ')+' list is empty on this phone, so the last backup was kept');
+    const body=JSON.stringify(data);
+    const fid=await bkWrite(BK_NAME,body,L.getItem('bk_fid')||await findBackupId());L.setItem('bk_fid',fid);
+    /* a dated copy per day, the last 30 days kept */
+    const dn=bkDayName();await bkWrite(dn,body,await findBackupId(dn));
+    try{
+      const q=encodeURIComponent("name contains 'family-vault-backup-20' and trashed=false");
+      const r=await driveCall('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=200&fields=files(id,name)&q='+q);
+      const old=(r.files||[]).filter(f=>/^family-vault-backup-\d{4}-\d{2}-\d{2}\.json$/.test(f.name)).sort((x,y)=>y.name.localeCompare(x.name)).slice(BK_KEEP);
+      for(const f of old){try{const t=await fetch('https://www.googleapis.com/drive/v3/files/'+f.id,{method:'DELETE',headers:{Authorization:'Bearer '+token}});if(!t.ok&&t.status!==404)break}catch(e){break}}
+    }catch(e){}
+    L.setItem('bk_counts',JSON.stringify(chk.now));
     L.setItem('bk_at',String(Date.now()));L.removeItem('bk_err');
     if(!quiet)showToast('Backed up to Drive');
   }catch(e){
     L.setItem('bk_err',e.message||'failed');
-    if(!quiet)showToast('Backup failed: '+(e.message||'try again'));
+    if(!quiet)showToast(/^Skipped/.test(e.message)?'Backup skipped: the last backup was kept':'Backup failed: '+(e.message||'try again'));
   }
   syncSettings();
 }
@@ -1488,7 +1570,20 @@ async function restoreFromDrive(){
   if(role!=='owner'){showToast('Only the owner can restore');return}
   try{
     if(!fresh()){try{await silentRefresh()}catch(e){}}
-    const fid=L.getItem('bk_fid')||await findBackupId();
+    let fid=null;
+    try{
+      const q=encodeURIComponent("name contains 'family-vault-backup-20' and trashed=false");
+      const r=await driveCall('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=200&fields=files(id,name)&q='+q);
+      const days=(r.files||[]).map(f=>({id:f.id,d:(f.name.match(/(\d{4}-\d{2}-\d{2})\.json$/)||[])[1]})).filter(x=>x.d).sort((x,y)=>y.d.localeCompare(x.d));
+      if(days.length){
+        const ans=prompt('Restore which backup? Leave blank for the latest, or type one of these dates:\n'+days.map(x=>x.d).join(', '),'');
+        if(ans===null)return;
+        const pick=ans.trim()&&days.find(x=>x.d===ans.trim());
+        if(ans.trim()&&!pick)throw new Error('no backup for '+ans.trim());
+        if(pick)fid=pick.id;
+      }
+    }catch(e){if(/no backup for/.test(e.message))throw e}
+    if(!fid)fid=L.getItem('bk_fid')||await findBackupId();
     if(!fid)throw new Error('no backup in Drive yet');
     await applyBackup(await driveCall('https://www.googleapis.com/drive/v3/files/'+fid+'?alt=media'));
   }catch(e){showToast('Drive restore failed: '+(e.message||'try again'))}
@@ -1497,7 +1592,7 @@ async function restoreFromDrive(){
 function clearDevice(){
   const pend=cryDirty?' Crypto changes not yet synced will be lost.':'';
   if(!confirm('Sign out and clear this device? Savings, investments and crypto data kept on this phone will be removed. Google Drive is not changed.'+pend))return;
-  ['fv_crypto','fv_cprice','cry_sid','cry_synced','cry_synced_at','cry_dirty','fv_cred'].forEach(k=>L.removeItem(k));
+  ['fv_crypto','fv_cprice','cry_sid','cry_synced','cry_synced_at','cry_dirty','cry_err','cry_last_n','fv_cry_del','fv_cred'].forEach(k=>L.removeItem(k));
   cryDirty=false;crySyncMsg='';signOut();syncSettings();
 }
 new MutationObserver(()=>{if(document.documentElement.dataset.pg==='set')syncSettings()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-pg']});
@@ -1725,7 +1820,17 @@ try{entries=JSON.parse(L.getItem('st_cache')||'[]')}catch(e){}
 try{const c=JSON.parse(L.getItem('iv_cache')||'null');if(c){ients=c.e||[];iproj=c.p||[]}}catch(e){}
 role=L.getItem('st_role')||'';
 
-function gisReady(){tc=google.accounts.oauth2.initTokenClient({client_id:C.CLIENT_ID,scope:SCOPE,callback:()=>{}});boot()}
+function gisReady(){if(tc)return;tc=google.accounts.oauth2.initTokenClient({client_id:C.CLIENT_ID,scope:SCOPE,callback:()=>{}});if(!fresh()&&email&&role)autoSync()}
+let gisP=null;
+function loadGis(){
+  if(tc)return Promise.resolve();if(gisP)return gisP;
+  gisP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
+    const t=setTimeout(()=>{gisP=null;rej(new Error('Google sign-in not loaded'))},10000);
+    s.onload=()=>{clearTimeout(t);try{gisReady();res()}catch(e){gisP=null;rej(e)}};
+    s.onerror=()=>{clearTimeout(t);gisP=null;s.remove();rej(new Error('Google sign-in not loaded'))};
+    document.head.appendChild(s)});
+  return gisP;
+}
 function signIn(silent){return new Promise((res,rej)=>{
   if(!tc)return rej(new Error('Google sign-in not loaded'));
   tc.callback=r=>{if(r.error)return rej(new Error(r.error));token=r.access_token;tokExp=Date.now()+(r.expires_in-60)*1000;silentFail=0;
@@ -1766,7 +1871,9 @@ const api=(p,o)=>call(API,p,o);
 const iapi=(p,o)=>call(IAPI,p,o);
 
 /* Savings sheet layout: tab "Entries", data table headers in row 15, entries from row 16.
-   Columns: A Date | B Person | C Section | D Type | E Amount | F Description */
+   Columns: A Date | B Person | C Section | D Type | E Amount | F Description | G Entry ID
+   New entries are appended with an ID in G. Older rows without an ID are still found by row,
+   after checking date, section, amount and description. */
 const FIRST=16;
 function toISO(v){
   if(typeof v==='string'&&/^\d{5}$/.test(v.trim()))v=Number(v);
@@ -1776,7 +1883,7 @@ function toISO(v){
   return s.slice(0,10);
 }
 async function readRows(){
-  const d=await api('/values/'+enc('Entries!A'+FIRST+':F')+'?valueRenderOption=UNFORMATTED_VALUE');
+  const d=await api('/values/'+enc('Entries!A'+FIRST+':G')+'?valueRenderOption=UNFORMATTED_VALUE');
   return d.values||[];
 }
 async function fetchEntries(){
@@ -1785,29 +1892,38 @@ async function fetchEntries(){
   rows.forEach((r,i)=>{
     const section=String(r[2]||'').trim(),type=String(r[3]||'').trim(),amount=Number(r[4]);
     if(!section||!type||!(amount>=0))return;
-    entries.push({id:String(FIRST+i),row:FIRST+i,date:toISO(r[0]),person:String(r[1]||''),section,type,amount,desc:String(r[5]||''),ts:FIRST+i});
+    const uid=String(r[6]||'').trim();
+    entries.push({id:uid||String(FIRST+i),uid,row:FIRST+i,date:toISO(r[0]),person:String(r[1]||''),section,type,amount,desc:String(r[5]||''),ts:FIRST+i});
   });
   try{const d=await api('/values/'+enc('Sections!A2:C'));const m=new Map();(d.values||[]).forEach(r=>{const n=String(r[0]||'').trim();if(n)m.set(n.toLowerCase(),{n,del:String(r[2]||'').trim().toLowerCase()==='deleted'})});const v=[...m.values()];extraSecs=v.filter(x=>!x.del).map(x=>x.n);delSecs=v.filter(x=>x.del).map(x=>x.n);L.setItem('st_secs',JSON.stringify({x:extraSecs,d:delSecs}))}catch(x){if(/expired/i.test(x.message))throw x}
-  L.setItem('st_cache',JSON.stringify(entries));rebuildSections();fillSections();setStale('sav',false);render();
+  L.setItem('st_cache',JSON.stringify(entries));L.setItem('st_loaded_at',String(Date.now()));rebuildSections();fillSections();setStale('sav',false);render();
+}
+async function savRow(old){
+  if(old.uid){
+    const col=(await api('/values/'+enc('Entries!G'+FIRST+':G')+'?valueRenderOption=UNFORMATTED_VALUE')).values||[];
+    const i=col.findIndex(r=>String(r[0]||'').trim()===old.uid);
+    if(i<0){await fetchEntries();throw new Error('Entry not found, reloaded')}
+    return FIRST+i;
+  }
+  const rows=await readRows(),r=rows[old.row-FIRST]||[];
+  if(String(r[2]||'').trim()!==old.section||Number(r[4])!==old.amount||toISO(r[0])!==old.date||String(r[5]||'')!==old.desc){await fetchEntries();throw new Error('Sheet changed, reloaded')}
+  return old.row;
 }
 store={
   add:async e=>{await tok();
-    const n=FIRST+(await readRows()).length;
-    await api('/values/'+enc('Entries!A'+n+':F'+n)+'?valueInputOption=USER_ENTERED',{method:'PUT',body:JSON.stringify({values:[[e.date,e.person,e.section,e.type,e.amount,e.desc]]})});
-    await fetchEntries();return String(n)},
+    const uid=crypto.randomUUID();
+    await api('/values/'+enc('Entries!A15:G')+':append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:[[e.date,e.person,e.section,e.type,e.amount,e.desc,uid]]})});
+    await fetchEntries();return uid},
   edit:async(id,e)=>{await tok();
     const old=entries.find(x=>x.id===id);if(!old)return;
-    const rows=await readRows(),r=rows[old.row-FIRST]||[];
-    if(String(r[2]||'').trim()!==old.section||Number(r[4])!==old.amount){await fetchEntries();throw new Error('Sheet changed, reloaded')}
-    const n=old.row;
+    const n=await savRow(old);
     await api('/values/'+enc('Entries!A'+n+':F'+n)+'?valueInputOption=USER_ENTERED',{method:'PUT',body:JSON.stringify({values:[[e.date,old.person,e.section,e.type,e.amount,e.desc]]})});
     await fetchEntries()},
   del:async id=>{await tok();
     const old=entries.find(x=>x.id===id);if(!old)return;
-    const rows=await readRows(),r=rows[old.row-FIRST]||[];
-    if(String(r[2]||'').trim()!==old.section||Number(r[4])!==old.amount){await fetchEntries();throw new Error('Sheet changed, reloaded')}
+    const n=await savRow(old);
     const m=await api('?fields=sheets.properties');const sid=m.sheets.find(s=>s.properties.title==='Entries').properties.sheetId;
-    await api(':batchUpdate',{method:'POST',body:JSON.stringify({requests:[{deleteDimension:{range:{sheetId:sid,dimension:'ROWS',startIndex:old.row-1,endIndex:old.row}}}]})});
+    await api(':batchUpdate',{method:'POST',body:JSON.stringify({requests:[{deleteDimension:{range:{sheetId:sid,dimension:'ROWS',startIndex:n-1,endIndex:n}}}]})});
     await fetchEntries()}
 };
 
@@ -1874,24 +1990,26 @@ function applyRole(){
   if(role!=='owner'&&sub===2)tab(1);
   navSync();
 }
-function errText(e,pre){const m=(e&&e.message)||'try again';return /expired/i.test(m)?'':((pre||'Could not load')+': '+m+' · tap to retry')}
+function savedAt(){const t=+(L.getItem('st_loaded_at')||0);return t?new Date(t).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).replace(',',''):''}
+function reconnectText(){const a=savedAt(),f=a?'figures from '+a:'saved figures';return navigator.onLine===false?'Offline · '+f:f[0].toUpperCase()+f.slice(1)+' · tap to reconnect'}
+function errText(e,pre){const m=(e&&e.message)||'try again';if(navigator.onLine===false||/expired|sign-in|silent|timeout|not loaded|Failed to fetch|NetworkError|Load failed/i.test(m))return reconnectText();return (pre||'Could not load')+': '+m+' · tap to retry'}
+function markDisconnected(){setStale('sav',true,reconnectText());if(invAllowed()&&IAPI)setStale('inv',true,reconnectText())}
 async function manualSync(){
-  const e=$('sync');e.textContent='Refreshing…';
-  try{if(!token)await signIn();await start()}
-  catch(x){e.textContent='Could not refresh ('+(x&&x.message||'try again')+') · tap to retry'}
+  const e=$('sync');e.textContent='Connecting…';
+  try{await loadGis();if(!fresh())await signIn();await start()}
+  catch(x){e.textContent=errText(x,'Could not refresh')}
 }
 let armed=false,signing=false;
 function autoSync(){
   if(signing)return;signing=true;
-  silentRefresh().then(()=>start()).catch(()=>{armSync()}).finally(()=>{signing=false});
+  loadGis().then(()=>silentRefresh()).then(()=>start()).catch(()=>{markDisconnected();armSync()}).finally(()=>{signing=false});
 }
 function armSync(){
   if(armed)return;armed=true;
-  const h=()=>{if(document.documentElement.classList.contains('lk'))return;if(token){off();return}off();autoSync()};
+  const h=e=>{if(document.documentElement.classList.contains('lk'))return;if(e&&e.target&&e.target.closest&&e.target.closest('#sync,#auth'))return;if(token&&fresh()){off();return}off();autoSync()};
   const off=()=>{armed=false;['click','touchend'].forEach(t=>document.removeEventListener(t,h,true))};
   ['click','touchend'].forEach(t=>document.addEventListener(t,h,true));
 }
-function reconnectBanner(){autoSync()}
 async function loadInv(){
   if(!invAllowed()||!IAPI)return;
   try{await fetchInv()}catch(e){setStale('inv',true,errText(e,'Investments'))}
@@ -1911,7 +2029,7 @@ async function start(){
 }
 async function doSignIn(){
   $('amsg').textContent='';$('amsg').className='msg';
-  try{await signIn();await start()}catch(e){$('amsg').textContent=e.message;$('amsg').className='msg err'}
+  try{await loadGis();await signIn();await start()}catch(e){$('amsg').textContent=/not loaded/i.test(e.message)?'Google sign-in could not load. Check your connection and try again.':e.message;$('amsg').className='msg err'}
 }
 function signOut(){
   try{if(token)google.accounts.oauth2.revoke(token)}catch(e){}
@@ -1919,8 +2037,8 @@ function signOut(){
   token=null;email='';role='';entries=[];ients=[];iproj=[];setBadges();document.body.classList.add('locked');render();
 }
 function boot(){
-  if(token){start();planRefresh()}
-  else if(email&&role){document.body.classList.remove('locked');applyRole();render();reconnectBanner()}
+  if(token){start().catch(e=>{setStale('sav',true,errText(e))});planRefresh()}
+  else if(email&&role){document.body.classList.remove('locked');applyRole();render();markDisconnected();autoSync()}
 }
 
 /* ---------- layout: everything fits one screen, no page scroll ---------- */
@@ -2034,14 +2152,15 @@ function init(){applyTheme();
   render();
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden||sub===2)return;
-    if(email&&role&&!fresh()){silentRefresh().then(()=>{fetchEntries().catch(e=>setStale('sav',true,errText(e)));loadInv()}).catch(()=>armSync());return}
+    if(email&&role&&!fresh()){loadGis().then(()=>silentRefresh()).then(()=>{fetchEntries().catch(e=>setStale('sav',true,errText(e)));loadInv()}).catch(()=>{markDisconnected();armSync()});return}
     if(token&&role){fetchEntries().catch(e=>setStale('sav',true,errText(e)));loadInv()}
     else if(email&&role){autoSync()}
   });
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+  /* open straight from the figures saved on this phone; Google sign-in loads alongside */
+  boot();loadGis().catch(()=>{if(email&&role)markDisconnected()});
 }
 init();
 </script>
-<script src="https://accounts.google.com/gsi/client" async defer onload="gisReady()"></script>
 </body>
 </html>
