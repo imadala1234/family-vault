@@ -609,6 +609,56 @@ html[data-theme="light"] .sumbar span:last-child i{color:#1f8a4c}
 html[data-theme="light"] .ctile .cbot small,html[data-theme="light"] .ctot small,html[data-theme="light"] .ctot span{color:#4a5672}
 html[data-theme="light"] .ctile .csym span,html[data-theme="light"] .ctile .cright span,html[data-theme="light"] .ctile .ctop .cname,html[data-theme="light"] .ctile .cbot span{color:#16233f}
 html[data-theme="light"] .ctile .cbot .cval.up{color:#1f8a4c}
+
+/* ---------- 12-month trend (Monthly summary) ---------- */
+#sheetM .sheet-box{display:flex;flex-direction:column;overflow:hidden}
+#sheetM .sheet-box>*{flex:none}
+#sheetM #m_rows{flex:1 1 auto;min-height:72px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.mchart{margin:0 0 8px;padding:6px 6px 4px;border:1.5px solid rgba(212,178,109,.7);border-radius:16px;background:rgba(255,255,255,.05)}
+.mchart svg{display:block;width:100%;height:112px;overflow:visible}
+.mchart .bi{fill:var(--pos);opacity:.85}.mchart .bo{fill:var(--neg);opacity:.85}
+.mchart .base{stroke:rgba(212,178,109,.45);stroke-width:1}
+.mchart .tl{fill:none;stroke:var(--gold);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.mchart .td{fill:var(--gold)}
+.mchart .sel{fill:rgba(212,178,109,.16);stroke:rgba(212,178,109,.6);stroke-width:1}
+.mchart .ml{fill:var(--muted);font-size:9.5px;font-weight:700;text-anchor:middle;font-family:inherit}
+.mchart .ml.on{fill:var(--gold2);font-weight:900}
+.mchart .hit{fill:transparent;cursor:pointer}
+.mchart .none{fill:var(--muted);font-size:12px;font-weight:700;text-anchor:middle}
+.mleg{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 10px;margin-top:2px;font-size:10.5px;font-weight:700;color:var(--muted)}
+.mleg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.mleg .ki{background:var(--pos)}.mleg .ko{background:var(--neg)}.mleg .kt{height:3px;width:12px;border-radius:2px;background:var(--gold);vertical-align:2px}
+.mleg .avg b{color:var(--ink);font-weight:800}
+@media (max-height:700px){.mchart svg{height:92px}.mchart{margin-bottom:6px}}
+html[data-theme="light"] .mchart{border-color:#b8c6e6;background:#f6f8fd}
+html[data-theme="light"] .mchart .bi,html[data-theme="light"] .mleg .ki{fill:#1f8a4c;background:#1f8a4c}
+html[data-theme="light"] .mchart .bo,html[data-theme="light"] .mleg .ko{fill:#c8323c;background:#c8323c}
+html[data-theme="light"] .mchart .tl{stroke:#b8862f}html[data-theme="light"] .mchart .td,html[data-theme="light"] .mleg .kt{fill:#b8862f;background:#b8862f}
+html[data-theme="light"] .mchart .ml,html[data-theme="light"] .mchart .none{fill:#55657f}html[data-theme="light"] .mchart .ml.on{fill:#9a7420}
+html[data-theme="light"] .mchart .sel{fill:rgba(201,162,78,.16);stroke:#c9a24e}
+html[data-theme="light"] .mleg,html[data-theme="light"] .mleg .avg b{color:#3b4a6b}
+/* ---------- repeat entries (owner only) ---------- */
+.reps{display:flex;gap:6px;overflow-x:auto;margin:0 0 6px;padding:2px 1px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.reps::-webkit-scrollbar{display:none}.reps.hide{display:none}
+.reps .rtag{flex:none;align-self:center;font-size:11px;font-weight:900;letter-spacing:.4px;text-transform:uppercase;color:var(--gold2);padding:0 2px}
+.rep{flex:none;display:flex;align-items:center;max-width:250px;border:1.5px solid rgba(212,178,109,.75);border-radius:999px;background:rgba(255,255,255,.07)}
+.rep .rgo{display:flex;align-items:baseline;gap:5px;min-width:0;border:0;background:none;padding:7px 4px 7px 12px;font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap}
+.rep .rgo b{font-weight:900}.rep .rgo .ra{font-variant-numeric:tabular-nums}.rep .rgo .ra.x{color:var(--neg)}.rep .rgo .ra.p{color:var(--pos)}
+.rep .rgo small{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;max-width:90px}
+.rep .rx{flex:none;width:26px;height:26px;margin-right:3px;border:0;border-radius:50%;background:none;color:var(--muted);font-size:17px;line-height:1;padding:0}
+.rep.busy{opacity:.5;pointer-events:none}
+.saverow{display:flex;gap:8px;align-items:stretch;margin-top:12px}.saverow .save{flex:1;margin-top:0!important}
+.repmk{flex:none;width:52px;border-radius:18px;border:1.5px solid rgba(224,176,70,.75);background:linear-gradient(135deg,rgba(236,201,125,.12),rgba(217,164,61,.05));color:#f6dca0;font-size:22px;font-weight:900;line-height:1;padding:0}
+.repmk.on{background:linear-gradient(135deg,rgba(74,168,224,.75),rgba(31,166,224,.6));color:#fff;border-color:var(--gold);box-shadow:0 0 5px rgba(31,166,224,.85)}
+.b2row{display:flex;gap:8px}.b2row .btn2{flex:1}
+@media (max-height:800px){.saverow{margin-top:8px}}
+html[data-theme="light"] .rep{background:#ffffff;border-color:#c9a24e}
+html[data-theme="light"] .rep .rgo{color:#16233f}html[data-theme="light"] .rep .rgo small,html[data-theme="light"] .rep .rx{color:#55657f}
+html[data-theme="light"] .reps .rtag{color:#9a7420}
+html[data-theme="light"] .rep .rgo .ra.p{color:#1f8a4c}html[data-theme="light"] .rep .rgo .ra.x{color:#c8323c}
+html[data-theme="light"] .repmk{background:#ffffff;border-color:#c9a24e;color:#9a7420}
+html[data-theme="light"] .repmk.on{background:#4f7de6;color:#fff}
+html.hidamt .rep .ra{font-size:0!important;letter-spacing:0}html.hidamt .rep .ra::after{content:"\2022\2022\2022\2022";font-size:13px;letter-spacing:1px}
 </style>
 </head>
 <body class="locked">
@@ -738,6 +788,7 @@ html[data-theme="light"] .ctile .cbot .cval.up{color:#1f8a4c}
 <div id="form" class="hide">
   <div class="panel">
     <div class="ph"><b>New entry</b><span id="mode"></span></div>
+    <div class="reps hide" id="repS" aria-label="Repeat entries"></div>
     <div class="row">
       <div><label>Section</label><select id="section"><option value="">Choose section</option></select></div>
       <div><label>Amount (AUD)</label><input id="amount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
@@ -746,7 +797,7 @@ html[data-theme="light"] .ctile .cbot .cval.up{color:#1f8a4c}
     <div class="seg"><button id="bi" class="on" onclick="setType('Income')">Income</button><button id="bx" onclick="setType('Expense')">Expense</button></div>
     <label>Date</label><input id="date" type="date">
     <label>Description</label><input id="desc" placeholder="Optional" maxlength="120">
-    <button class="save" id="save" onclick="save()">Save entry</button>
+    <div class="saverow"><button class="save" id="save" onclick="save()">Save entry</button><button type="button" class="repmk" id="rk_sav" onclick="repMark('sav')" aria-pressed="false" aria-label="Also save as a repeat entry" title="Also save as a repeat entry">&#8635;</button></div>
     <div class="msg" id="msg"></div>
   </div>
   <img class="logo mono" src="logo-mark.png" alt="Family Vault" style="margin-top:12px">
@@ -755,6 +806,7 @@ html[data-theme="light"] .ctile .cbot .cval.up{color:#1f8a4c}
 <div id="formI" class="hide">
   <div class="panel">
     <div class="ph"><b>New investment entry</b><span></span></div>
+    <div class="reps hide" id="repI" aria-label="Repeat entries"></div>
     <div class="row">
       <div><label>Project</label><select id="i_proj"></select></div>
       <div><label>Amount (AUD)</label><input id="i_amount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
@@ -767,7 +819,7 @@ html[data-theme="light"] .ctile .cbot .cval.up{color:#1f8a4c}
     </div>
     <label>Description</label><input id="i_desc" placeholder="Optional" maxlength="160">
     <label>Comments</label><input id="i_com" placeholder="Optional" maxlength="160">
-    <button class="save" id="isave" onclick="saveI()">Save entry</button>
+    <div class="saverow"><button class="save" id="isave" onclick="saveI()">Save entry</button><button type="button" class="repmk" id="rk_inv" onclick="repMark('inv')" aria-pressed="false" aria-label="Also save as a repeat entry" title="Also save as a repeat entry">&#8635;</button></div>
     <div class="msg" id="imsg"></div>
   </div>
   <img class="logo mono" src="logo-mark.png" alt="Family Vault" style="margin-top:12px">
@@ -787,7 +839,7 @@ html[data-theme="light"] .ctile .cbot .cval.up{color:#1f8a4c}
     <label>Description</label><input id="e_desc" placeholder="Optional" maxlength="120">
     <button class="save" id="e_save" onclick="saveEdit()">Save changes</button>
     <button class="btn2 danger" onclick="delEdit()">Delete entry</button>
-    <button class="btn2" onclick="closeEdit()">Cancel</button>
+    <div class="b2row"><button class="btn2" onclick="repFromEdit('sav')">&#8635; Save as repeat</button><button class="btn2" onclick="closeEdit()">Cancel</button></div>
     <div class="msg" id="e_msg"></div>
   </div>
 </div>
@@ -810,7 +862,7 @@ html[data-theme="light"] .ctile .cbot .cval.up{color:#1f8a4c}
     <label>Comments</label><input id="ie_com" placeholder="Optional" maxlength="160">
     <button class="save" id="ie_save" onclick="saveIEdit()">Save changes</button>
     <button class="btn2 danger" onclick="delIEdit()">Delete entry</button>
-    <button class="btn2" onclick="closeIEdit()">Cancel</button>
+    <div class="b2row"><button class="btn2" onclick="repFromEdit('inv')">&#8635; Save as repeat</button><button class="btn2" onclick="closeIEdit()">Cancel</button></div>
     <div class="msg" id="ie_msg"></div>
   </div>
 </div>
@@ -835,6 +887,7 @@ html[data-theme="light"] .ctile .cbot .cval.up{color:#1f8a4c}
   <div class="panel sheet-box">
     <div class="ph"><b>Monthly summary</b><span></span></div>
     <div class="mnav"><button onclick="monthStep(-1)" aria-label="Previous month">&lsaquo;</button><b id="m_lbl"></b><button id="m_next" onclick="monthStep(1)" aria-label="Next month">&rsaquo;</button></div>
+    <div class="mchart" id="m_chart"></div>
     <div class="mtot" id="m_tot"></div>
     <div id="m_rows"></div>
     <div class="mbest" id="m_best"></div>
@@ -953,7 +1006,7 @@ function tab(n){
   $('funds').classList.toggle('hide',n!==1);
   $('form').classList.toggle('hide',!(n===2&&app==='sav'));$('formC').classList.toggle('hide',!(n===2&&app==='cry'));$('pgCry').classList.toggle('hide',n===2);
   $('formI').classList.toggle('hide',!(n===2&&app==='inv'));
-  navSync();if(n===2)try{prefill()}catch(e){}fitLayout();
+  navSync();if(n===2){try{prefill()}catch(e){}repRender()}fitLayout();
 }
 function navSync(){
   const add=sub===2,inv=app==='inv';
@@ -1249,8 +1302,9 @@ function save(){
   const bal=balances()[section];
   if(type==='Expense'&&amount>bal&&!confirm(section+' only has '+money(bal)+'. Save anyway?'))return;
   $('save').disabled=true;msg('Saving…');
-  Promise.resolve(store.add({section,type,amount,date,person:'',desc:$('desc').value.trim()})).then(nid=>{
-    showToast('Entry added',nid?()=>store.del(nid):null);
+  const desc=$('desc').value.trim(),mk=repOn.sav;
+  Promise.resolve(store.add({section,type,amount,date,person:'',desc})).then(nid=>{
+    showToast(mk&&repAdd({app:'sav',section,type,amount,desc})?'Entry added and saved as a repeat':'Entry added',nid?()=>store.del(nid):null);repMark('sav',false);
     $('amount').value='';$('desc').value='';$('section').value='';$('save').disabled=false;msg('Saved ✓','ok');
     setTimeout(()=>{msg('');tab(1)},500);
   }).catch(e=>{$('save').disabled=false;msg('Could not save: '+(e&&e.message||'try again'),'err')});
@@ -1383,7 +1437,129 @@ function renderSummary(){
   $('m_tot').innerHTML=`<div><small>Income</small><b class="pos mv">${fm(ti)}</b></div><div><small>Expenses</small><b class="neg mv">${fm(to)}</b></div><div><small>Net</small><b class="${net>=0?'pos':'neg'} mv">${sg(net)}</b></div>`;
   $('m_rows').innerHTML='<div class="mrow mh"><span>Fund</span><span>In</span><span>Out</span><span>Net</span></div>'+rows.map(r=>{const t=r.i-r.o;return `<div class="mrow"><span class="fn c-${secCls(r.s)}">${r.s}</span><span class="mv">${fm(r.i)}</span><span class="mv">${fm(r.o)}</span><span class="mv ${t>=0?'pos':'neg'}">${sg(t)}</span></div>`}).join('');
   const best=rows.filter(r=>r.i-r.o>0).sort((a,b)=>(b.i-b.o)-(a.i-a.o))[0];
+  renderTrend();
   $('m_best').innerHTML=best?`Best fund: <b class="c-${best.s?secCls(best.s):''}">${best.s}</b> <span class="mv">(+${fm(best.i-best.o)})</span>`:(ti+to?'No fund grew this month':'No entries this month');
+}
+
+
+/* ---------- 12-month trend in Monthly summary ----------
+   Bars: money in (green) and out (red) for each month. Gold line: total savings at the end of each month.
+   The window is the last 12 months up to this month; picking an older month moves the window back. */
+function trendPick(y,m){mY=y;mM=m;renderSummary()}
+function renderTrend(){
+  const el=$('m_chart');if(!el)return;
+  const n=new Date(),cur=n.getFullYear()*12+n.getMonth(),sel=mY*12+mM-1,end=sel>cur-12?cur:sel;
+  const ms=[];for(let k=11;k>=0;k--){const v=end-k,y=Math.floor(v/12),m=v%12+1;ms.push({y,m,key:y+'-'+pad2(m),i:0,o:0})}
+  const at=new Map(ms.map((x,j)=>[x.key,j])),secs=new Set(SECTIONS),first=ms[0].key;let before=0,any=false;
+  entries.forEach(e=>{if(!secs.has(e.section))return;const k=String(e.date).slice(0,7),a=Number(e.amount)||0;
+    if(k<first){before+=e.type==='Income'?a:-a;return}
+    const j=at.get(k);if(j==null)return;any=true;if(e.type==='Income')ms[j].i+=a;else ms[j].o+=a});
+  let run=before;ms.forEach(x=>{run+=x.i-x.o;x.t=run});
+  const W=336,H=112,S=W/12,BASE=86,BH=72,maxB=Math.max(1,...ms.map(x=>Math.max(x.i,x.o)));
+  const tmin=Math.min(...ms.map(x=>x.t)),tmax=Math.max(...ms.map(x=>x.t)),tr=tmax-tmin;
+  const ty=t=>tr>0?12+(1-(t-tmin)/tr)*62:44,r1=v=>Math.round(v*10)/10;
+  let g=`<line class="base" x1="2" x2="${W-2}" y1="${BASE+.5}" y2="${BASE+.5}"/>`;
+  ms.forEach((x,j)=>{const x0=j*S,on=x.y*12+x.m-1===sel;
+    if(on)g+=`<rect class="sel" x="${r1(x0+1)}" y="1" width="${r1(S-2)}" height="${H-2}" rx="8"/>`;
+    const hi=x.i/maxB*BH,ho=x.o/maxB*BH;
+    if(hi>0)g+=`<rect class="bi" x="${r1(x0+S/2-9)}" y="${r1(BASE-Math.max(hi,1.5))}" width="8" height="${r1(Math.max(hi,1.5))}" rx="2"/>`;
+    if(ho>0)g+=`<rect class="bo" x="${r1(x0+S/2+1)}" y="${r1(BASE-Math.max(ho,1.5))}" width="8" height="${r1(Math.max(ho,1.5))}" rx="2"/>`;
+    g+=`<text class="ml${on?' on':''}" x="${r1(x0+S/2)}" y="${H-10}">${new Date(x.y,x.m-1,1).toLocaleDateString('en-AU',{month:'short'}).slice(0,3)}</text>`;
+  });
+  if(any||before){g+=`<polyline class="tl" points="${ms.map((x,j)=>r1(j*S+S/2)+','+r1(ty(x.t))).join(' ')}"/>`;
+    ms.forEach((x,j)=>{const on=x.y*12+x.m-1===sel;g+=`<circle class="td" cx="${r1(j*S+S/2)}" cy="${r1(ty(x.t))}" r="${on?4:2.2}"/>`})}
+  else g+=`<text class="none" x="${W/2}" y="${BASE/2+6}">No entries in these 12 months</text>`;
+  ms.forEach((x,j)=>{const lbl=new Date(x.y,x.m-1,1).toLocaleDateString('en-AU',{month:'long',year:'numeric'});
+    g+=`<rect class="hit" x="${r1(j*S)}" y="0" width="${r1(S)}" height="${H}" onclick="trendPick(${x.y},${x.m})"><title>${lbl}</title></rect>`});
+  const net=ms.reduce((a,x)=>a+x.i-x.o,0)/12;
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Money in and out for the 12 months to ${new Date(ms[11].y,ms[11].m-1,1).toLocaleDateString('en-AU',{month:'long',year:'numeric'})}">${g}</svg>`+
+    `<div class="mleg"><span><i class="ki"></i>In</span><span><i class="ko"></i>Out</span><span><i class="kt"></i>Total savings</span><span class="avg">Avg/month <b class="mv">${net>0?'+':net<0?'−':''}${fm(Math.abs(net))}</b></span></div>`;
+}
+
+/* ---------- repeat entries (owner only) ----------
+   An entry you make often, kept as a template. Tap it on the New entry screen to log it again for today.
+   Kept on this phone, in the backup, and in one small file in the app's private Drive area so other devices get them. */
+const REP_FILE='family-vault-repeats.json',REP_MAX=12;
+const repOn={sav:false,inv:false};
+function repClean(r){if(!r||!r.section)return null;const app=r.app==='inv'?'inv':'sav',a=Math.round((Number(r.amount)||0)*100)/100;if(!(a>0))return null;
+  const t=String(r.type||''),ok=app==='sav'?['Income','Expense']:ITYPES.map(x=>x[0]);
+  return {id:String(r.id||('r'+Date.now().toString(36)+Math.random().toString(36).slice(2,7))).replace(/[^\w-]/g,''),app,section:String(r.section).slice(0,80),type:ok.includes(t)?t:ok[0],amount:a,desc:String(r.desc||'').slice(0,160),comments:String(r.comments||'').slice(0,160),src:String(r.src||'').slice(0,80),last:String(r.last||'').slice(0,10)}}
+function repLoad(){try{const d=JSON.parse(L.getItem('fv_repeats')||'null');if(d&&Array.isArray(d.items))return {u:Number(d.u)||0,items:d.items.map(repClean).filter(Boolean)}}catch(e){}return {u:0,items:[]}}
+function repStore(d){try{L.setItem('fv_repeats',JSON.stringify(d))}catch(e){}}
+function repChange(items){repStore({u:Date.now(),items});try{L.setItem('rep_dirty','1')}catch(e){}repRender();repPush().catch(()=>{});scheduleBackup()}
+const repKey=r=>[r.app,r.section,r.type,r.amount,r.desc,r.comments||'',r.src||''].join('|');
+/* returns true when it was added */
+function repAdd(r){const c=repClean(r);if(!c)return false;const d=repLoad();
+  if(d.items.some(x=>repKey(x)===repKey(c))){showToast('That repeat is already saved');return false}
+  if(d.items.length>=REP_MAX){showToast('You can keep up to '+REP_MAX+' repeats. Remove one first.');return false}
+  d.items.push(c);repChange(d.items);return true}
+function repMark(a,v){repOn[a]=v==null?!repOn[a]:!!v;const b=$(a==='sav'?'rk_sav':'rk_inv');if(!b)return;b.classList.toggle('on',repOn[a]);b.setAttribute('aria-pressed',repOn[a]?'true':'false');
+  if(v==null)(a==='sav'?msg:imsg)(repOn[a]?'This entry will also be saved as a repeat':'','ok')}
+function repFromEdit(a){
+  if(role!=='owner')return;
+  if(a==='sav'){const e=entries.find(x=>x.id===editId);if(!e)return;if(repAdd({app:'sav',section:$('e_section').value||e.section,type:etypeS,amount:parseFloat($('e_amount').value)||e.amount,desc:$('e_desc').value.trim()}))emsg('Saved as a repeat. Find it on the New entry screen.','ok')}
+  else{const e=ients.find(x=>x.id===ieId);if(!e)return;if(repAdd({app:'inv',section:$('ie_proj').value||e.section,type:ietype,amount:parseFloat($('ie_amount').value)||e.amount,desc:$('ie_desc').value.trim(),comments:$('ie_com').value.trim(),src:ietype==='Reinvested Profit'?$('ie_src').value:''}))iemsg('Saved as a repeat. Find it on the New entry screen.','ok')}
+}
+function repRender(){
+  [['sav','repS'],['inv','repI']].forEach(([a,id])=>{const el=$(id);if(!el)return;
+    const list=role==='owner'?repLoad().items.filter(r=>r.app===a):[];
+    el.classList.toggle('hide',!list.length);if(!list.length){el.innerHTML='';return}
+    el.innerHTML='<span class="rtag">Repeat</span>'+list.map(r=>{
+      const cls=a==='sav'?(r.type==='Expense'?'x':'p'):(r.type==='Profit Made'?'p':''),sg=a==='sav'?(r.type==='Expense'?'−':'+'):(r.type==='Reinvested Profit'?'↻ ':'');
+      const nm=a==='sav'?r.section:shortName(r.section),cc=a==='sav'?' class="c-'+secCls(r.section)+'"':'',sub=r.desc||(a==='inv'&&r.type!=='Investment'?(ITYPES.find(t=>t[0]===r.type)||[0,''])[1]:'');
+      const tip='Log '+nm+' '+sg+'A$'+fm(r.amount)+(r.desc?' ('+r.desc+')':'')+' for today'+(r.last?'. Last logged '+fdate(r.last):'');
+      return `<span class="rep" data-id="${r.id}"><button type="button" class="rgo" onclick="repLog('${r.id}')" title="${esc(tip)}" aria-label="${esc(tip)}"><b${cc}>${esc(nm)}</b><span class="ra ${cls}">${sg}A$${fm(r.amount)}</span>${sub?`<small>${esc(sub)}</small>`:''}</button><button type="button" class="rx" onclick="repRemove('${r.id}')" aria-label="Remove repeat ${esc(nm)}">&times;</button></span>`}).join('');
+  });
+}
+function repRemove(id){const d=repLoad(),r=d.items.find(x=>x.id===id);if(!r)return;
+  repChange(d.items.filter(x=>x.id!==id));
+  showToast('Repeat removed',()=>{const n=repLoad();if(!n.items.some(x=>x.id===r.id)){n.items.push(r);repChange(n.items)}})}
+async function repLog(id){
+  if(role!=='owner')return;
+  const r=repLoad().items.find(x=>x.id===id);if(!r)return;
+  const chip=document.querySelector('.rep[data-id="'+id+'"]');
+  const date=today(),nm=r.app==='sav'?r.section:shortName(r.section);
+  if(r.app==='sav'){
+    if(!SECTIONS.includes(r.section)){showToast(r.section+' is no longer a fund. Remove this repeat or add the fund again.');return}
+    const bal=balances()[r.section];
+    if(r.type==='Expense'&&r.amount>bal&&!confirm(r.section+' only has '+money(bal)+'. Save anyway?'))return;
+  }else{
+    if(!IAPI||!iproj.some(p=>p.name===r.section)){showToast(nm+' is no longer a project. Remove this repeat or add the project again.');return}
+    if(r.type==='Reinvested Profit'&&!iproj.some(p=>p.name===r.src)){showToast('The project this profit came from is gone. Remove this repeat and save a new one.');return}
+  }
+  if(chip)chip.classList.add('busy');
+  try{
+    const nid=r.app==='sav'?await store.add({section:r.section,type:r.type,amount:r.amount,date,person:'',desc:r.desc})
+      :await istore.add({section:r.section,type:r.type,amount:r.amount,date,src:r.type==='Reinvested Profit'?r.src:'',desc:r.desc,comments:r.comments||''});
+    const d=repLoad(),x=d.items.find(y=>y.id===id);if(x){x.last=date;repChange(d.items)}
+    const sg=r.app==='sav'?(r.type==='Expense'?'−':'+'):'';
+    showToast('Logged '+nm+' '+sg+'A$'+fm(r.amount)+' for today',nid?()=>(r.app==='sav'?store:istore).del(nid):null);
+    if(r.app==='sav'){filter=r.section;if(q)closeSearch()}else{ifilter=r.section}
+    tab(1);render();
+  }catch(e){showToast('Could not log '+nm+': '+(e&&e.message||'try again'))}
+  finally{if(chip)chip.classList.remove('busy')}
+}
+async function repPush(){
+  if(role!=='owner'||!email)return;
+  if(!fresh()){try{await silentRefresh()}catch(e){return}}
+  if(!token)return;
+  const d=repLoad(),body=JSON.stringify({app:'family-vault-repeats',version:1,u:d.u,items:d.items});
+  const fid=await bkWrite(REP_FILE,body,L.getItem('rep_fid')||await findBackupId(REP_FILE));
+  L.setItem('rep_fid',fid);L.removeItem('rep_dirty');
+}
+/* newest list wins; an unsent change on this phone is sent first */
+async function repPull(){
+  if(role!=='owner'||!token)return;
+  try{
+    const fid=L.getItem('rep_fid')||await findBackupId(REP_FILE);
+    const loc=repLoad();
+    if(!fid){if(loc.items.length||L.getItem('rep_dirty'))await repPush();return}
+    let r;try{r=await driveCall('https://www.googleapis.com/drive/v3/files/'+fid+'?alt=media')}catch(e){if(/\(404\)/.test(e.message)){L.removeItem('rep_fid');if(loc.items.length)await repPush()}return}
+    L.setItem('rep_fid',fid);
+    const ru=Number(r&&r.u)||0;
+    if(L.getItem('rep_dirty')||loc.u>ru){await repPush();return}
+    if(ru>loc.u&&Array.isArray(r.items)){repStore({u:ru,items:r.items.map(repClean).filter(Boolean)});repRender()}
+  }catch(e){}
 }
 
 /* ---------- export (CSV / PDF) ---------- */
@@ -1501,7 +1677,7 @@ async function syncNow(){
   renderCrypto();syncSettings();
 }
 function exportBackup(){
-  const data={app:'family-vault',version:1,exported:new Date().toISOString(),crypto:cryLoad(),savings:entries,investments:{e:ients,p:iproj}};
+  const data=bkPayload();
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
   a.download='family-vault-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);showToast('Backup file saved');
@@ -1517,6 +1693,7 @@ async function applyBackup(d){
   if(Array.isArray(d.crypto)){crySave(d.crypto);cryDirty=true;L.setItem('cry_dirty','1')}
   if(Array.isArray(d.savings)){entries=d.savings;L.setItem('st_cache',JSON.stringify(entries))}
   if(d.investments&&Array.isArray(d.investments.e)){ients=d.investments.e;iproj=d.investments.p||[];L.setItem('iv_cache',JSON.stringify({e:ients,p:iproj}))}
+  if(Array.isArray(d.repeats)){repChange(d.repeats.map(repClean).filter(Boolean))}
   render();renderCrypto();
   if(Array.isArray(d.crypto)){const t=nowS();const h=cryLoad();h.forEach(c=>c.u=t);crySave(h)}
   if(cryCanSync()){try{await cryPersist(cryLoad(),true)}catch(e){crySetErr(e)}}
@@ -1585,7 +1762,7 @@ async function backupNow(quiet){
   }
   syncSettings();
 }
-function bkPayload(){return {app:'family-vault',version:1,exported:new Date().toISOString(),crypto:cryLoad(),savings:entries,investments:{e:ients,p:iproj}}}
+function bkPayload(){return {app:'family-vault',version:1,exported:new Date().toISOString(),crypto:cryLoad(),savings:entries,investments:{e:ients,p:iproj},repeats:repLoad().items}}
 async function restoreFromDrive(){
   if(role!=='owner'){showToast('Only the owner can restore');return}
   try{
@@ -1792,8 +1969,9 @@ function saveI(){
   if(!date)return imsg('Pick a date','err');
   if(itype==='Reinvested Profit'&&!src)return imsg('Choose which project the profit is from','err');
   $('isave').disabled=true;imsg('Saving…');
-  Promise.resolve(istore.add({section,type:itype,amount,date,src,desc:$('i_desc').value.trim(),comments:$('i_com').value.trim()})).then(nid=>{
-    showToast('Entry added',nid?()=>istore.del(nid):null);
+  const desc=$('i_desc').value.trim(),comments=$('i_com').value.trim(),mk=repOn.inv,ty=itype;
+  Promise.resolve(istore.add({section,type:ty,amount,date,src,desc,comments})).then(nid=>{
+    showToast(mk&&repAdd({app:'inv',section,type:ty,amount,desc,comments,src})?'Entry added and saved as a repeat':'Entry added',nid?()=>istore.del(nid):null);repMark('inv',false);
     $('i_amount').value='';$('i_desc').value='';$('i_com').value='';$('i_proj').value='';$('i_src').value='';$('isave').disabled=false;imsg('Saved ✓','ok');
     setTimeout(()=>{imsg('');tab(1)},500);
   }).catch(e=>{$('isave').disabled=false;imsg('Could not save: '+(e&&e.message||'try again'),'err')});
@@ -2008,7 +2186,7 @@ function applyRole(){
   $('m2').classList.toggle('hide',!invAllowed());
   if(!invAllowed()&&app==='inv')setApp('sav');
   if(role!=='owner'&&sub===2)tab(1);
-  navSync();
+  repRender();navSync();
 }
 function savedAt(){const t=+(L.getItem('st_loaded_at')||0);return t?new Date(t).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).replace(',',''):''}
 function reconnectText(){const a=savedAt(),f=a?'figures from '+a:'saved figures';return navigator.onLine===false?'Offline · '+f:f[0].toUpperCase()+f.slice(1)+' · tap to reconnect'}
@@ -2046,6 +2224,7 @@ async function start(){
   document.body.classList.remove('locked');applyRole();
   try{await fetchEntries()}catch(e){setStale('sav',true,errText(e))}
   loadInv();
+  repPull();
 }
 async function doSignIn(){
   $('amsg').textContent='';$('amsg').className='msg';
